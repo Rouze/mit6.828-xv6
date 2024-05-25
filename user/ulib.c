@@ -105,7 +105,16 @@ atoi(const char *s)
     n = n*10 + *s++ - '0';
   return n;
 }
-
+uint64
+atol(const char *s)
+{
+  uint64 n;
+  n = 0;
+  while('0' <= *s && *s <= '9')
+    n = n*10 + *s++ - '0';
+  return n;
+	
+}
 void*
 memmove(void *vdst, const void *vsrc, int n)
 {

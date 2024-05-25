@@ -5,6 +5,7 @@
 #include "memlayout.h"
 #include "spinlock.h"
 #include "proc.h"
+#include "sysinfo.h"
 
 uint64
 sys_exit(void)
@@ -78,7 +79,27 @@ sys_kill(void)
   argint(0, &pid);
   return kill(pid);
 }
+uint64
+sys_trace(void)
+{
+	uint64 tmask;
+	argaddr(0,&tmask);
+	myproc()->tmask = tmask;
+	return 0;
 
+}
+uint64
+sys_sysinfo(void)
+{
+	uint64 addr;
+	struct sysinfo sinfo;
+	argaddr(0,&addr);
+	sinfo.nproc = proc_unused();
+	sinfo.freemem = mem_unused();
+	if((copyout(myproc()->pagetable,addr,(char*)&sinfo,sizeof(sinfo)) < 0))
+		return -1;
+	return 0;
+}
 // return how many clock tick interrupts have occurred
 // since start.
 uint64
@@ -91,3 +112,4 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+
