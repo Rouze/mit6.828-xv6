@@ -75,6 +75,27 @@ int
 sys_pgaccess(void)
 {
   // lab pgtbl: your code here.
+	uint64 va;
+	argaddr(0,&va);
+	int npages;
+	argint(1,&npages);
+	if(npages > 32)
+			return -1;
+	uint64 abits_addr;
+	unsigned int abits_ = 0;
+	argaddr(2,&abits_addr);
+	va = PGROUNDDOWN(va);
+	for(int i=0;i<npages;i++){
+		pte_t *pte = walk(myproc()->pagetable,va,0);
+		if(*pte & PTE_A){
+			abits_ |= (1<<i);
+			*pte ^= PTE_A;
+		}
+		va += PGSIZE;
+	}
+	if(copyout(myproc()->pagetable, abits_addr, (char*)&abits_,sizeof(abits_))<0)
+		return -1;
+	
   return 0;
 }
 #endif
