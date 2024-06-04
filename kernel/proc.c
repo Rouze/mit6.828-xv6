@@ -140,6 +140,12 @@ found:
     return 0;
   }
 
+	// Initialize Sigalarm.
+	p->sigalarm.intval = 0;
+	p->sigalarm.handler = 0;
+	p->sigalarm.past_ticks = 0;
+	p->sigalarm.handing = 0;
+
   // Set up new context to start executing at forkret,
   // which returns to user space.
   memset(&p->context, 0, sizeof(p->context));

@@ -65,7 +65,17 @@ usertrap(void)
     intr_on();
 
     syscall();
-  } else if((which_dev = devintr()) != 0){
+  } else if((which_dev = devintr()) == 2){
+		// timer interrupt
+		if (p->sigalarm.intval != 0) {
+			p->sigalarm.past_ticks++;
+			if (p->sigalarm.past_ticks % p->sigalarm.intval == 0 && !p->sigalarm.handing){
+				memmove(p->sigalarm.trapframe,p->trapframe,sizeof(struct trapframe));
+				p->trapframe->epc = (uint64)p->sigalarm.handler;
+				p->sigalarm.handing = 1;
+			}
+		}
+	} else if((which_dev = devintr()) != 0){
     // ok
   } else {
     printf("usertrap(): unexpected scause %p pid=%d\n", r_scause(), p->pid);

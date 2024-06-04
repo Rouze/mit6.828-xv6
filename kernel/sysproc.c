@@ -59,6 +59,7 @@ sys_sleep(void)
     n = 0;
   acquire(&tickslock);
   ticks0 = ticks;
+	backtrace();
   while(ticks - ticks0 < n){
     if(killed(myproc())){
       release(&tickslock);
@@ -90,4 +91,39 @@ sys_uptime(void)
   xticks = ticks;
   release(&tickslock);
   return xticks;
+}
+
+uint64
+sys_sigreturn(void)
+{
+	struct proc *p = myproc();
+	memmove(p->trapframe,p->sigalarm.trapframe,sizeof(struct trapframe));
+	p->sigalarm.handing = 0;
+	//p->sigalarm.intval = 0;
+	//p->sigalarm.handler = 0;
+	//kfree(p->sigalarm.trapframe);
+	//p->sigalarm.trapframe = 0;
+	return 0;
+}
+
+uint64
+sys_sigalarm(void)
+{
+	int intval;
+	uint64 handler;
+	argint(0,&intval);
+	argaddr(1,&handler);
+	struct proc *p = myproc();
+	if (intval == 0 && handler == 0) {
+		p->sigalarm.handler = 0;
+		p->sigalarm.intval = 0;
+		p->sigalarm.past_ticks = 0;
+	}else if(intval > 0){
+		if (p->sigalarm.trapframe == 0 && (p->sigalarm.trapframe = kalloc()) == 0)
+			return -1;
+		p->sigalarm.intval = intval;
+		p->sigalarm.handler = (sighandler)handler;
+	}else
+		return -1;
+	return 0;
 }
