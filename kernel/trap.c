@@ -66,7 +66,10 @@ usertrap(void)
 
     syscall();
   } else if((which_dev = devintr()) != 0){
-    // ok
+		if(which_dev == 3){
+			if(cowproc(p,r_stval()) == -1)
+				setkilled(p);
+		}
   } else {
     printf("usertrap(): unexpected scause %p pid=%d\n", r_scause(), p->pid);
     printf("            sepc=%p stval=%p\n", r_sepc(), r_stval());
@@ -214,7 +217,11 @@ devintr()
     w_sip(r_sip() & ~2);
 
     return 2;
-  } else {
+  } else if(scause == 0xf){
+		// page fault trap
+
+		return 3;
+	}else {
     return 0;
   }
 }

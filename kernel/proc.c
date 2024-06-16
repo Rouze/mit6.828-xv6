@@ -686,3 +686,29 @@ procdump(void)
     printf("\n");
   }
 }
+
+int
+cowproc(struct proc *p,uint64 va)
+{
+	pte_t *pte;
+	pte = walk(p->pagetable,va,0);
+	if(pte == 0)
+		return -1;
+	if((*pte & PTE_RSW) == 0){
+		return -1;
+	} else {
+		// alloc a new page which can be write
+		char *mem = kalloc();
+		if(mem != 0){
+			uint flags = PTE_FLAGS(*pte);
+			flags |= PTE_W;
+			flags &= ~PTE_RSW;
+			memmove(mem,(void*)PTE2PA(*pte),PGSIZE);
+			kdecref((void*)PTE2PA(*pte));
+			*pte = PA2PTE(mem) | flags;
+		} else{
+			  return -1;
+		}
+	}
+	return 0;
+}

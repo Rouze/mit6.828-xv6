@@ -136,6 +136,7 @@ filetest()
       printf("pipe() failed\n");
       exit(-1);
     }
+
     int pid = fork();
     if(pid < 0){
       printf("fork failed\n");
@@ -160,7 +161,6 @@ filetest()
       exit(-1);
     }
   }
-
   int xstatus = 0;
   for(int i = 0; i < 4; i++) {
     wait(&xstatus);
@@ -168,7 +168,6 @@ filetest()
       exit(1);
     }
   }
-
   if(buf[0] != 99){
     printf("error: child overwrote parent\n");
     exit(1);
