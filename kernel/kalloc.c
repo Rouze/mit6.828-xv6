@@ -9,7 +9,7 @@
 #include "riscv.h"
 #include "defs.h"
 
-#define PA2HASH(pa) ((uint64)(pa)>>PGSHIFT)
+#define PA2HASH(pa) (((uint64)pa-KERNBASE)>>PGSHIFT)
 
 void freerange(void *pa_start, void *pa_end);
 
@@ -18,7 +18,7 @@ extern char end[]; // first address after kernel.
 
 struct {
 	struct spinlock lock;
-  uint8 pagecnt[PHYSTOP>>PGSHIFT];
+  uint8 pagecnt[((PHYSTOP-KERNBASE)>>PGSHIFT)+10];
 } pageref;
 
 struct run {
@@ -79,11 +79,12 @@ kalloc(void)
     kmem.freelist = r->next;
   release(&kmem.lock);
 
-  if(r)
+  if(r){
     memset((char*)r, 5, PGSIZE); // fill with junk
-	acquire(&pageref.lock);
-	pageref.pagecnt[PA2HASH(r)] = 1;
-	release(&pageref.lock);
+		acquire(&pageref.lock);
+		pageref.pagecnt[PA2HASH(r)] = 1;
+		release(&pageref.lock);
+	}
   return (void*)r;
 }
 
