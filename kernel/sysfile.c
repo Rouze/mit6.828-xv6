@@ -15,6 +15,7 @@
 #include "sleeplock.h"
 #include "file.h"
 #include "fcntl.h"
+#include "buf.h"
 
 // Fetch the nth word-sized system call argument as a file descriptor
 // and return both the descriptor and the corresponding struct file.
@@ -309,7 +310,8 @@ sys_open(void)
   struct file *f;
   struct inode *ip;
   int n;
-
+  int depth = 0;
+  char link_target[MAXPATH];
   argint(1, &omode);
   if((n = argstr(0, path, MAXPATH)) < 0)
     return -1;
@@ -332,6 +334,31 @@ sys_open(void)
       iunlockput(ip);
       end_op();
       return -1;
+    }
+    while(ip->type == T_SYMLINK && !(omode & O_NOFOLLOW)){
+      if(depth++ >= 10){
+        iunlockput(ip);
+        end_op();
+        return -1;
+      }
+      if(ip->size < (NDIRECT+2)*sizeof(uint)){
+        // 直接从 addrs 字段中读取符号链接的目标路径
+        memmove(link_target, ip->addrs, ip->size);
+        link_target[ip->size] = '\0';
+        iunlockput(ip);
+      }else{
+        // 如果符号链接的目标路径过长，存储在数据块中，这里需要读取数据块来获取目标路径
+        struct buf *bp = bread(ip->dev, ip->addrs[0]);
+        memmove(link_target, bp->data, ip->size);
+        link_target[ip->size] = '\0';
+        brelse(bp);
+        iunlockput(ip);
+      }
+      if((ip = namei(link_target)) == 0){
+        end_op();
+        return -1;
+      }
+      ilock(ip);
     }
   }
 
@@ -501,5 +528,41 @@ sys_pipe(void)
     fileclose(wf);
     return -1;
   }
+  return 0;
+}
+
+uint64
+sys_symlink(void)
+{
+  char path[MAXPATH], target[MAXPATH];
+  struct inode *ip;
+
+  begin_op();
+  if(argstr(0, target, MAXPATH) < 0 || argstr(1, path, MAXPATH) < 0 ||
+     (ip = create(path, T_SYMLINK, 0, 0)) == 0){
+    end_op();
+    return -1;
+  }
+  // 小于等于NDIRECT的路径可以直接存储在inode的addrs数组中，否则需要修改inode结构以支持更长的路径
+  int len = strlen(target);
+  if (len >= MAXPATH) {
+    iunlockput(ip);
+    end_op();
+    return -1;
+  }
+  if(len < (NDIRECT+2)*sizeof(uint)){
+    memmove(ip->addrs, target, len+1);
+    ip->size = len;
+  }else{
+    // 这里默认MAXPATH不超过一个块的大小，因此直接将路径存储在一个单独的数据块中 
+    if(writei(ip, 0, (uint64)target, 0, strlen(target) + 1) < strlen(target) + 1){
+      iunlockput(ip);
+      end_op();
+      return -1;
+    }
+  }
+  iupdate(ip);
+  iunlockput(ip);
+  end_op();
   return 0;
 }
